@@ -6,6 +6,15 @@ I find myself reusing the same definitions over and over, but often need to impr
 [COVID-19 diagnosis](#diagnosis)<br/>
 [Diabetes mellitus](#diabetes)<br/>
 [Obesity](#obesity)<br/>
+[Proteinuria](#proteinuria)<br/>
+[Albuminuria](#albuminuria)<br/>
+[Reduced eGFR](#egfr)<br/>
+[Elevated plasma creatinine](#plasma-creatinine)<br/>
+[Diabetic nephropathy](#dm-nephropathy)<br/>
+[Diabetic retinopathy](#dm-retinopathy)<br/>
+[Diabetic neuropathy](#dm-neuropathy)<br/>
+[Diabetic vasculopathy](#dm-vasculopathy)<br/>
+
 
 ## SARS-CoV-2 infection test result <a name="test"/>
 
@@ -171,4 +180,210 @@ FROM (
         )
     )
 ) AS proteinuria_patients
+```
+
+## Albuminuria <a name="albuminuria"/>
+
+(micro or macro)
+\>= 2 elevated measurements of one of the following:
+1. [LOINC 14956-7 (Microalbumin [Mass/time] in 24 hour Urine)](https://athena.ohdsi.org/search-terms/terms/3005577)
+2. [LOINC 14957-5 (Microalbumin [Mass/volume] in Urine)](https://athena.ohdsi.org/search-terms/terms/3000034)
+3. [LOINC 14958-3 (Microalbumin/Creatinine [Mass Ratio] in 24 hour Urine)](https://athena.ohdsi.org/search-terms/terms/3002827)
+
+Reference ranges provided in the table.
+
+```SQL
+SELECT DISTINCT pat_mrn_id
+FROM 1_covid_measurements_noname
+WHERE date_retrieved = "{date}" AND component_loinc_code IN (14956, 14957, 14958) AND (
+    (reference_unit IN ("mg/dL", "mg/24hr", "mcg/mg creat") AND CAST(REPLACE(REPLACE(REPLACE(ord_value, ">", ""), "<", ""), "=", "") AS DECIMAL(10, 5)) > 30) OR
+    (reference_unit = "mg/L" AND CAST(REPLACE(REPLACE(REPLACE(ord_value, ">", ""), "<", ""), "=", "") AS DECIMAL(10, 5)) > 300)
+)
+GROUP BY pat_mrn_id
+HAVING COUNT(DISTINCT result_date) >= 2
+```
+
+## Reduced eGFR <a name="egfr"/>
+
+One abnormally high estimate of one of the following:
+1. [LOINC 48642-3 (Glomerular filtration rate/1.73 sq M.predicted among non-blacks [Volume Rate/Area] in Serum, Plasma or Blood by Creatinine-based formula (MDRD))](https://athena.ohdsi.org/search-terms/terms/3049187)
+2. [LOINC 48643-1 (Glomerular filtration rate/1.73 sq M.predicted among blacks [Volume Rate/Area] in Serum, Plasma or Blood by Creatinine-based formula (MDRD))](https://athena.ohdsi.org/search-terms/terms/3053283)
+3. [LOINC 88294-4 (Glomerular filtration rate/1.73 sq M.predicted among non-blacks [Volume Rate/Area] in Serum, Plasma or Blood by Creatinine-based formula (CKD-EPI))](https://athena.ohdsi.org/search-terms/terms/36303797)
+4. [LOINC 50210-4 (Glomerular filtration rate/1.73 sq M.predicted [Volume Rate/Area] in Serum, Plasma or Blood by Cystatin-based formula)](https://athena.ohdsi.org/search-terms/terms/3029859)
+
+All GFR estimates used below have >= 60 as the reference range.
+
+```SQL
+SELECT DISTINCT pat_mrn_id
+FROM 1_covid_measurements_noname
+WHERE date_retrieved = "{date}" AND ord_value REGEXP "^[0-9\\.]+$" AND
+    (component_loinc_code IN (48642, 48643, 88294, 50210) OR component_id = 10237) AND
+    ord_num_value < 60
+```
+
+## Elevated plasma creatinine <a name="plasma-creatinine"/>
+
+\>= 2 elevated (wrt adult and sex reference) measurements of 
+
+* [LOINC 2160-0 (Creatinine [Mass/volume] in Serum or Plasma)](https://athena.ohdsi.org/search-terms/terms/3016723)
+
+Abnormal for males >= 1.3 mg/dL, females >= 1.2 mg/dL (conservatively since reference for age < 60 females is 0.6 - 1.1 mg/dL)
+
+Source for reference ranges https://labtestsonline.org/tests/creatinine
+
+```SQL
+SELECT DISTINCT pat_mrn_id
+FROM 1_covid_measurements_noname
+INNER JOIN 1_covid_persons_noname USING (pat_mrn_id)
+WHERE date_retrieved = "{date}" AND component_loinc_code = 2160 AND 
+    ord_value REGEXP "^[0-9\\.]+$" AND (
+    (sex_desc = "Male" AND CAST(ord_value AS DECIMAL(10, 5)) > 1.3) OR 
+    (sex_desc = "Female" AND CAST(ord_value AS DECIMAL(10, 5)) > 1.2)
+)
+GROUP BY pat_mrn_id
+HAVING COUNT(DISTINCT result_date) >= 2
+```
+
+## Diabetic nephropathy <a name="dm-nephropathy"/>
+
+Using the definitions above, define diabetic nephropathy as both albinuria and one of reduced eGFR or elevated plasma creatinine. Source https://doi.org/10.1038/nrendo.2013.184
+
+Alternatively, diagnosis of descendants of [SNOMED CT 127013003 (Disorder of kidney due to diabetes mellitus)](https://athena.ohdsi.org/search-terms/terms/192279) or one of the following:
+
+1. [ICD-10 CM E08.21 (Diabetes mellitus due to underlying condition with diabetic nephropathy)](https://athena.ohdsi.org/search-terms/terms/45533009)
+2. [ICD-10 CM E09.21 (Drug or chemical induced diabetes mellitus with diabetic nephropathy)](https://athena.ohdsi.org/search-terms/terms/45552376)
+3. [ICD-10 CM E10.21 (Type 1 diabetes mellitus with diabetic nephropathy)](https://athena.ohdsi.org/search-terms/terms/45552379)
+4. [ICD-10 CM E11.21 (Type 2 diabetes mellitus with diabetic nephropathy)](https://athena.ohdsi.org/search-terms/terms/45591027)
+5. [ICD-10 CM E13.21 (Other specified diabetes mellitus with diabetic nephropathy)](https://athena.ohdsi.org/search-terms/terms/45542741)
+
+```SQL
+SELECT DISTINCT pat_mrn_id 
+FROM (
+    # Albuminuria
+    SELECT DISTINCT pat_mrn_id 
+    FROM (
+        SELECT DISTINCT pat_mrn_id
+        FROM 1_covid_measurements_noname
+        WHERE date_retrieved = "{date}" AND component_loinc_code IN (14957, 14956, 14958) AND (
+            (reference_unit IN ("mg/dL", "mg/24hr", "mcg/mg creat") AND CAST(REPLACE(REPLACE(REPLACE(ord_value, ">", ""), "<", ""), "=", "") AS DECIMAL(10, 5)) > 30) OR
+            (reference_unit = "mg/L" AND CAST(REPLACE(REPLACE(REPLACE(ord_value, ">", ""), "<", ""), "=", "") AS DECIMAL(10, 5)) > 300)
+        )
+        GROUP BY pat_mrn_id
+        HAVING COUNT(DISTINCT result_date) >= 2
+    ) AS albuminuria_patients
+    INNER JOIN (
+        # Increased plasma creatinine
+        SELECT DISTINCT pat_mrn_id
+        FROM 1_covid_measurements_noname
+        INNER JOIN 1_covid_persons_noname USING (pat_mrn_id)
+        WHERE date_retrieved = "{date}" AND component_loinc_code = 2160 AND 
+            ord_value REGEXP "^[0-9\\.]+$" AND (
+            (sex_desc = "Male" AND CAST(ord_value AS DECIMAL(10, 5)) > 1.3) OR 
+            (sex_desc = "Female" AND CAST(ord_value AS DECIMAL(10, 5)) > 1.2)
+        )
+        GROUP BY pat_mrn_id
+        HAVING COUNT(DISTINCT result_date) >= 2
+
+        UNION ALL
+
+        # Reduced eGFR
+        SELECT DISTINCT pat_mrn_id
+        FROM 1_covid_measurements_noname
+        WHERE date_retrieved = "{date}" AND ord_value REGEXP "^[0-9\\.]+$" AND
+            (component_loinc_code IN (48642, 48643, 88294, 50210) OR component_id = 10237) AND
+            ord_num_value < 60
+    ) AS plasma_creatinine_egfr_patients USING (pat_mrn_id)
+
+    UNION ALL 
+
+    # Diagnosis codes of nephropathy
+    SELECT DISTINCT pat_mrn_id
+    FROM 1_covid_patients_noname 
+    WHERE date_retrieved = "{date}" AND 
+        REPLACE(icd10_code, ",", "") IN ("E08.21", "E09.21", "E10.21", "E11.21", "E13.21")
+
+    UNION ALL
+
+    # From OMOP table (descendants of 192279)
+    SELECT DISTINCT pat_mrn_id
+    FROM condition_occurrence
+    INNER JOIN concept_ancestor ON condition_concept_id = descendant_concept_id
+    INNER JOIN 1_covid_patient2person using (person_id)
+    WHERE ancestor_concept_id = 192279
+) as diabetic_nephropathy_patients
+```
+
+## Diabetic retinopathy <a name="dm-retinopathy"/>
+
+Using a single diagnosis of any descendant of [SNOMED CT 4855003 (Retinopathy due to diabetes mellitus)](https://athena.ohdsi.org/search-terms/terms/4174977) or ICD-10 CM terms containing "retinopathy" but not "without retinopathy" within the ICD-10 CM diabetes mellitus range ([E08, E09, E10, E11, E13](https://www.icd10data.com/ICD10CM/Codes/E00-E89/E08-E13)). 
+
+Note: there are a lot of ICD-10 CM codes describing diabetic retinopathy (93 used in the COVID table alone as of June 10), so I chose not to list them explicitly.
+
+```SQL
+SELECT DISTINCT pat_mrn_id
+FROM (
+    SELECT DISTINCT pat_mrn_id
+    FROM 1_covid_patients_noname 
+    WHERE date_retrieved = "{date}" AND icd10_desc LIKE "%retinopathy%" AND 
+        icd10_desc NOT LIKE "%without retinopathy%" AND (
+            icd10_code LIKE "E08%" OR icd10_code LIKE "E09%" OR 
+            icd10_code LIKE "E10%" OR icd10_code LIKE "E11%" OR 
+            icd10_code LIKE "E13%"
+        )
+
+    UNION ALL
+
+    SELECT DISTINCT pat_mrn_id
+    FROM condition_occurrence
+    INNER JOIN concept_ancestor ON condition_concept_id = descendant_concept_id
+    INNER JOIN 1_covid_patient2person using (person_id)
+    WHERE ancestor_concept_id = 4174977
+) AS diabetic_retinopathy_patients
+```
+
+## Diabetic neuropathy <a name="dm-neuropathy"/>
+
+Using a single diagnosis of any descendant of [SNOMED CT 422088007 (Disorder of nervous system due to diabetes mellitus)](https://athena.ohdsi.org/search-terms/terms/443730) or ICD-10 CM terms containing "neuropathy" within the ICD-10 CM diabetes mellitus range ([E08, E09, E10, E11, E13](https://www.icd10data.com/ICD10CM/Codes/E00-E89/E08-E13)). 
+
+Note: there are a lot of ICD-10 CM codes describing diabetic neuropathy (22 used in the COVID table alone as of June 10), so I chose not to list them explicitly.
+
+```SQL
+SELECT DISTINCT pat_mrn_id
+FROM (
+    SELECT DISTINCT pat_mrn_id
+    FROM 1_covid_patients_noname 
+    WHERE date_retrieved = "{date}" AND icd10_desc LIKE "%neuropathy%" AND
+        (icd10_code LIKE "E08%" OR icd10_code LIKE "E09%" OR icd10_code LIKE "E10%" OR 
+         icd10_code LIKE "E11%" OR icd10_code LIKE "E13%")
+
+    UNION ALL
+
+    SELECT DISTINCT pat_mrn_id
+    FROM condition_occurrence
+    INNER JOIN concept_ancestor ON condition_concept_id = descendant_concept_id
+    INNER JOIN 1_covid_patient2person using (person_id)
+    WHERE ancestor_concept_id = 443730
+) AS diabetic_neuropathy_patients
+```
+
+## Diabetic vasculopathy <a name="dm-vasculopathy"/>
+
+Using a single diagnosis of any descendant of [SNOMED CT 421895002 (Peripheral vascular disorder due to diabetes mellitus)](https://athena.ohdsi.org/search-terms/terms/321822) or ICD-10 CM terms containing "peripheral angiopathy" or "circulatory complications" within the ICD-10 CM diabetes mellitus range ([E08, E09, E10, E11, E13](https://www.icd10data.com/ICD10CM/Codes/E00-E89/E08-E13)). This corresponds to suffixes 51, 52, and 59 in the diabetes mellitus range of ICD-10 CM.
+
+```SQL
+SELECT DISTINCT pat_mrn_id
+FROM (
+    SELECT DISTINCT pat_mrn_id
+    FROM 1_covid_patients_noname 
+    WHERE date_retrieved = "{date}" AND 
+        REPLACE(icd10_code, ",", "") REGEXP "^E(08|09|10|11|13).(51|52|59)$"
+
+    UNION ALL
+
+    SELECT DISTINCT pat_mrn_id
+    FROM condition_occurrence
+    INNER JOIN concept_ancestor ON condition_concept_id = descendant_concept_id
+    INNER JOIN 1_covid_patient2person using (person_id)
+    WHERE ancestor_concept_id = 321822
+) AS diabetic_retinopathy_patients
 ```
