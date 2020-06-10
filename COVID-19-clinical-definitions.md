@@ -1,7 +1,6 @@
-I find myself reusing the same definitions over and over, but often need to improve the definitions while making sure every project uses the same definition. This is an attempt to fix that.
-
 ### Table of Contents
-  
+ 
+[Usage](#usage)<br/>
 [SARS-CoV-2 infection test result](#test)<br/>
 [COVID-19 diagnosis](#diagnosis)<br/>
 [Diabetes mellitus](#diabetes)<br/>
@@ -15,6 +14,33 @@ I find myself reusing the same definitions over and over, but often need to impr
 [Diabetic neuropathy](#dm-neuropathy)<br/>
 [Diabetic vasculopathy](#dm-vasculopathy)<br/>
 
+## Usage <a name="usage"/>
+
+Queries contain [glue expressions](https://glue.tidyverse.org/index.html) like `date_retrieved="{date}"`. I use the following function to make queries:
+
+```R
+sql_to_tibble <- function(sql_code, .con = con) {
+    sql_code %>%
+        str_glue %>%
+        sql %>%
+        tbl(src = .con) %>%
+        as_tibble
+}
+```
+
+For example:
+
+```R
+obese_by_bmi <- '
+    SELECT DISTINCT pat_mrn_id
+    FROM 1_covid_vitals_noname
+    WHERE bmi > 30 AND date_retrieved="{date}"
+    ' %>%
+    sql_to_tibble
+```
+
+While this makes things easier in general, just remember that when you want to use the `{` or `}` characters (which are common in descriptions in the Epic tables), just double the character (eg. `{{NYP}}`).
+
 
 ## SARS-CoV-2 infection test result <a name="test"/>
 
@@ -27,7 +53,7 @@ SELECT pat_mrn_id, MIN(result_date) AS cov_result_date, MAX(cov_pos) AS cov_pos
 FROM (
     SELECT pat_mrn_id, result_date, CAST(ord_value LIKE "Detected%" AS DECIMAL(2, 0)) AS cov_pos
     FROM 1_covid_labs_noname
-    WHERE date_retrieved="{date}" AND 
+    WHERE date_retrieved = "{date}" AND 
         ord_value NOT IN ("Invalid", "Indeterminate", "Nasopharyngeal", "Not Given", 
                           "Void", "See Comment", "Yes")
 ) AS all_test_patients
@@ -35,7 +61,7 @@ INNER JOIN
 (
     SELECT pat_mrn_id, MAX(CAST(ord_value LIKE "Detected%" AS DECIMAL(2, 0))) AS cov_pos
     FROM 1_covid_labs_noname
-    WHERE date_retrieved="{date}"
+    WHERE date_retrieved = "{date}"
     GROUP BY pat_mrn_id
 ) AS any_test_positive USING (pat_mrn_id, cov_pos)
 GROUP BY pat_mrn_id
