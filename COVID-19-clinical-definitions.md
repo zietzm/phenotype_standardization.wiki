@@ -571,7 +571,7 @@ FROM (
 Descendants of [SNOMED 22298006 (Myocardial infarction)](https://athena.ohdsi.org/search-terms/terms/4329847), from OMOP table directly and from the COVID table mapped using standard-to-non-standard map from SNOMED CT to ICD-10 CM.
 
 ```SQL
-SELECT COUNT(DISTINCT pat_mrn_id)
+SELECT DISTINCT pat_mrn_id
 FROM (
     # From COVID table (descendants of OMOP 4329847 mapped to ICD-10 CM)
     SELECT DISTINCT pat_mrn_id
