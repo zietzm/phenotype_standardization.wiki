@@ -22,6 +22,8 @@
 [Chronic obstructive lung diseases](#chronic-lung)<br/>
 [Asthma](#asthma)<br/>
 
+[Drug exposures](#drug)<br/>
+
 ## Usage <a name="usage"/>
 
 Queries contain [glue expressions](https://glue.tidyverse.org/index.html) like `date_retrieved="{date}"`. I use the following function to make queries:
@@ -651,4 +653,47 @@ FROM (
     INNER JOIN 1_covid_patient2person using (person_id)
     WHERE ancestor_concept_id = 317009
 ) AS asthma_patients
+```
+
+
+## Drug exposures <a name="drug"/>
+
+Reasonably fast query for drugs using descendants from ATC. 
+
+Showing an example for exposures to [ACEi](https://athena.ohdsi.org/search-terms/terms/21601784) or [ARB](https://athena.ohdsi.org/search-terms/terms/21601823). I use the following definitions:
+
+| Name | ATC code | OMOP concept_id | Link |
+| --- | --- | --- | ----- |
+| ACE inhibitors, plain | C09AA | 21601784 | https://athena.ohdsi.org/search-terms/terms/21601784 |
+| Angiotensin II receptor blockers (ARBs), plain | C09CA | 21601823 | https://athena.ohdsi.org/search-terms/terms/21601823 |
+| CALCIUM CHANNEL BLOCKERS | C08 | 21601744 | https://athena.ohdsi.org/search-terms/terms/21601744 |
+| BETA BLOCKING AGENTS | C07 | 21601664 | https://athena.ohdsi.org/search-terms/terms/21601664 |
+| digoxin; systemic | C01AA05 | 21600234 | https://athena.ohdsi.org/search-terms/terms/21600234 |
+| cetirizine; oral | R06AE07 | 21603497 | https://athena.ohdsi.org/search-terms/terms/21603497 |
+| diphenhydramine; oral, rectal | R06AA02 | 21603448 | https://athena.ohdsi.org/search-terms/terms/21603448 |
+
+```SQL
+SELECT DISTINCT pat_mrn_id, ancestor_concept_id AS drug_class_concept_id, 
+    descendant_concept_id AS drug_concept_id
+FROM (
+    # From OMOP table
+    SELECT DISTINCT pat_mrn_id, ancestor_concept_id, descendant_concept_id
+    FROM concept_ancestor
+    INNER JOIN drug_era ON descendant_concept_id = drug_concept_id
+    INNER JOIN 1_covid_patient2person USING (person_id)
+    WHERE ancestor_concept_id in (21601784, 21601823) AND (
+        YEAR(drug_era_start_datetime) >= 2019 OR YEAR(drug_era_end_datetime) >= 2019
+    )
+
+    UNION ALL
+
+    # From COVID table
+    SELECT DISTINCT pat_mrn_id, ancestor_concept_id, descendant_concept_id
+    FROM concept_ancestor
+    INNER JOIN concept ON descendant_concept_id = concept_id
+    INNER JOIN 1_covid_med_id2rxnorm ON concept_code = rxnorm
+    INNER JOIN 1_covid_meds_noname USING (med_id)
+    WHERE date_retrieved = "{date}" AND ancestor_concept_id IN (21601784, 21601823) AND 
+        vocabulary_id = "RxNorm"
+) AS drug_exposures
 ```
