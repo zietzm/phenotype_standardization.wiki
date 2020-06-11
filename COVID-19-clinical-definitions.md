@@ -1,6 +1,7 @@
 ### Table of Contents
  
 [Usage](#usage)<br/>
+
 [SARS-CoV-2 infection test result](#test)<br/>
 [COVID-19 diagnosis](#diagnosis)<br/>
 [Hypertension](#htn)<br/>
