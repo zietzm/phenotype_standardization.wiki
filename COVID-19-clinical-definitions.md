@@ -3,6 +3,7 @@
 [Usage](#usage)<br/>
 [SARS-CoV-2 infection test result](#test)<br/>
 [COVID-19 diagnosis](#diagnosis)<br/>
+[Hypertension](#htn)<br/>
 [Diabetes mellitus](#diabetes)<br/>
 [Obesity](#obesity)<br/>
 [Proteinuria](#proteinuria)<br/>
@@ -77,6 +78,36 @@ SELECT pat_mrn_id, DATE(MIN(contact_date_string)) AS covid_diagnosis_date,
 FROM 1_covid_patients_noname
 WHERE date_retrieved="{date}" AND covid_diagnosis = "Y"
 GROUP BY pat_mrn_id
+```
+
+## Hypertension <a name="htn"/>
+
+Defined using diagnosis codes only (per suggestion by J.Z.)
+
+Using descendants of [SNOMED 38341003 (Hypertensive disorder)](https://athena.ohdsi.org/search-terms/terms/316866) with standard to non-standard mapping to ICD-10 CM.
+
+```SQL
+SELECT DISTINCT pat_mrn_id
+FROM (
+    # From COVID table (descendants of OMOP 316866 mapped to ICD-10 CM)
+    SELECT DISTINCT pat_mrn_id
+    FROM concept_ancestor
+    INNER JOIN concept_relationship ON descendant_concept_id = concept_id_1
+    INNER JOIN concept ON concept_id_2 = concept_id
+    INNER JOIN 1_covid_patients_noname ON concept_code = REPLACE(icd10_code, ",", "")
+    WHERE ancestor_concept_id = 316866 AND 
+        relationship_id IN ("Included in map from", "Mapped from") AND 
+        vocabulary_id = "ICD10CM" AND date_retrieved = "{date}"
+
+    UNION ALL
+
+    # From OMOP table (descendants of OMOP 316866)
+    SELECT DISTINCT pat_mrn_id
+    FROM concept_ancestor
+    INNER JOIN condition_occurrence ON descendant_concept_id = condition_concept_id
+    INNER JOIN 1_covid_patient2person using (person_id)
+    WHERE ancestor_concept_id = 316866
+) AS hypertensive_patients
 ```
 
 ## Diabetes mellitus <a name="diabetes"/>
