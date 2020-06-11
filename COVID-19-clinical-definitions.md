@@ -19,6 +19,8 @@
 [Chronic kidney disease](#ckd)<br/>
 [Coronary artery disease](#cad)<br/>
 [Myocardial infarction](#mi)<br/>
+[Chronic obstructive lung diseases](#chronic-lung)<br/>
+[Asthma](#asthma)<br/>
 
 ## Usage <a name="usage"/>
 
@@ -591,5 +593,62 @@ FROM (
     INNER JOIN condition_occurrence ON descendant_concept_id = condition_concept_id
     INNER JOIN 1_covid_patient2person using (person_id)
     WHERE ancestor_concept_id = 4329847
-) AS coronary_artery_disease_patients
+) AS myocardial_infarction_patients
+```
+
+
+## Chronic obstructive lung diseases <a name="chronic-lung"/>
+
+Descendants of [SNOMED 13645005 (Chronic obstructive lung disease)](https://athena.ohdsi.org/search-terms/terms/255573), from OMOP table directly and from the COVID table mapped using standard-to-non-standard map from SNOMED CT to ICD-10 CM.
+
+```SQL
+SELECT DISTINCT pat_mrn_id
+FROM (
+    # From COVID table (descendants of OMOP 255573 mapped to ICD-10 CM)
+    SELECT DISTINCT pat_mrn_id
+    FROM concept_ancestor
+    INNER JOIN concept_relationship ON descendant_concept_id = concept_id_1
+    INNER JOIN concept ON concept_id_2 = concept_id
+    INNER JOIN 1_covid_patients_noname ON concept_code = REPLACE(icd10_code, ",", "")
+    WHERE ancestor_concept_id = 255573 AND 
+        relationship_id IN ("Included in map from", "Mapped from") AND 
+        vocabulary_id = "ICD10CM" AND date_retrieved = "{date}"
+
+    UNION ALL
+
+    # From OMOP table (descendants of OMOP 255573)
+    SELECT DISTINCT pat_mrn_id
+    FROM concept_ancestor
+    INNER JOIN condition_occurrence ON descendant_concept_id = condition_concept_id
+    INNER JOIN 1_covid_patient2person using (person_id)
+    WHERE ancestor_concept_id = 255573
+) AS chronic_obstructive_lung_disease_patients
+```
+
+## Asthma <a name="asthma"/>
+
+Descendants of [SNOMED 195967001 (Asthma)](https://athena.ohdsi.org/search-terms/terms/317009), from OMOP table directly and from the COVID table mapped using standard-to-non-standard map from SNOMED CT to ICD-10 CM.
+
+```SQL
+SELECT DISTINCT pat_mrn_id
+FROM (
+    # From COVID table (descendants of OMOP 317009 mapped to ICD-10 CM)
+    SELECT DISTINCT pat_mrn_id
+    FROM concept_ancestor
+    INNER JOIN concept_relationship ON descendant_concept_id = concept_id_1
+    INNER JOIN concept ON concept_id_2 = concept_id
+    INNER JOIN 1_covid_patients_noname ON concept_code = REPLACE(icd10_code, ",", "")
+    WHERE ancestor_concept_id = 317009 AND 
+        relationship_id IN ("Included in map from", "Mapped from") AND 
+        vocabulary_id = "ICD10CM" AND date_retrieved = "{date}"
+
+    UNION ALL
+
+    # From OMOP table (descendants of OMOP 317009)
+    SELECT DISTINCT pat_mrn_id
+    FROM concept_ancestor
+    INNER JOIN condition_occurrence ON descendant_concept_id = condition_concept_id
+    INNER JOIN 1_covid_patient2person using (person_id)
+    WHERE ancestor_concept_id = 317009
+) AS asthma_patients
 ```
