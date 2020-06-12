@@ -69,8 +69,7 @@ FROM (
         ord_value NOT IN ("Invalid", "Indeterminate", "Nasopharyngeal", "Not Given", 
                           "Void", "See Comment", "Yes")
 ) AS all_test_patients
-INNER JOIN 
-(
+INNER JOIN (
     SELECT pat_mrn_id, MAX(CAST(ord_value LIKE "Detected%" AS DECIMAL(2, 0))) AS cov_pos
     FROM 1_covid_labs_noname
     WHERE date_retrieved = "{date}"
@@ -163,7 +162,7 @@ FROM (
     UNION ALL
 
     # From COVID table (HbA1c >= 6.5)
-    SELECT DISTINCT component_loinc_code
+    SELECT DISTINCT pat_mrn_id
     FROM 1_covid_measurements_noname
     WHERE date_retrieved = "{date}" AND component_loinc_code IN (4548, 17856) AND
         CAST(REPLACE(REPLACE(REPLACE(ord_value, "<", ""), ">", ""), "%", "") 
