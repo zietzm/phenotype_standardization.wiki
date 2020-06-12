@@ -22,6 +22,7 @@
 [Chronic obstructive lung diseases](#chronic-lung)<br/>
 [Asthma](#asthma)<br/>
 [IL-6](#il6)<br/>
+[C-reactive protein](#crp)<br/>
 
 [Drug exposures](#drug)<br/>
 
@@ -658,7 +659,7 @@ FROM (
 
 ## IL-6 <a name="il6"/>
 
-Using [LOINC 26881-3 (Interleukin 6 [Mass/volume] in Serum or Plasma)](https://athena.ohdsi.org/search-terms/terms/3023091). This finds each person's first IL-6 measurement since March 01, 2020.
+This finds each person's first IL-6 measurement since March 01, 2020 using [LOINC 26881-3 (Interleukin 6 [Mass/volume] in Serum or Plasma)](https://athena.ohdsi.org/search-terms/terms/3023091). 
 
 There are a couple different tests in our data that use this code. The overwhelming majority are two tests with the same reference values (<=5), so I restrict to these.
 
@@ -674,11 +675,48 @@ INNER JOIN (
         SELECT pat_mrn_id, MIN(result_time) AS result_time
         FROM 1_covid_measurements_noname
         WHERE date_retrieved = "{date}" AND component_loinc_code = 26881 AND 
-            ref_normal_vals IN ("<=5", "<=5.0") AND result_date > "2020-03-01"
+            ref_normal_vals IN ("<=5", "<=5.0") AND result_date > "2020-03-01" AND 
+            ord_value REGEXP "^[<>0-9\\.]+$"
         GROUP BY pat_mrn_id
-    ) AS first_il6_measurements USING (pat_mrn_id, result_time)
+    ) AS first_measurements USING (pat_mrn_id, result_time)
     WHERE date_retrieved = "{date}" AND component_loinc_code = 26881 AND 
-        ref_normal_vals IN ("<=5", "<=5.0")
+        ref_normal_vals IN ("<=5", "<=5.0") AND ord_value REGEXP "^[<>0-9\\.]+$"
+    GROUP BY pat_mrn_id
+) AS distinct_first_time_measurements USING (pat_mrn_id, order_proc_id)
+WHERE date_retrieved = "{date}"
+```
+
+## C-reactive protein <a name="crp"/>
+
+This finds each person's first C-reactive protein measurement since March 01, 2020 using either of the following measurements:
+
+1. [LOINC 1988-5 (C reactive protein [Mass/volume] in Serum or Plasma)](https://athena.ohdsi.org/search-terms/terms/3020460)
+2. [LOINC 30522-7 (C reactive protein [Mass/volume] in Serum or Plasma by High sensitivity method)](https://athena.ohdsi.org/search-terms/terms/3010156)
+
+Since the measurements use both mg/dL and mg/L, this returns all values converted to **mg/L**.
+
+```SQL
+SELECT pat_mrn_id, 
+    CASE
+        WHEN reference_unit = "mg/L" THEN CAST(REPLACE(REPLACE(ord_value, ">", ""), "<", "") AS DECIMAL(10, 5))
+        WHEN reference_unit = "mg/dL" THEN 10 * CAST(REPLACE(REPLACE(ord_value, ">", ""), "<", "") AS DECIMAL(10, 5))
+    END AS ord_value
+FROM 1_covid_measurements_noname
+INNER JOIN (
+    # Only one measurement from the earliest time for that person (ensuring correct component again,
+    #  since multiple measurements may come back at the same time)
+    SELECT pat_mrn_id, MIN(order_proc_id) AS order_proc_id
+    FROM 1_covid_measurements_noname
+    INNER JOIN (
+        # Only measurements at the earliest time recorded (still possibly multiple)
+        SELECT pat_mrn_id, MIN(result_time) AS result_time
+        FROM 1_covid_measurements_noname
+        WHERE date_retrieved = "{date}" AND component_loinc_code IN (1988, 30522) AND 
+            result_date > "2020-03-01" AND ord_value REGEXP "^[<>0-9\\.]+$"
+        GROUP BY pat_mrn_id
+    ) AS first_measurements USING (pat_mrn_id, result_time)
+    WHERE date_retrieved = "{date}" AND component_loinc_code IN (1988, 30522) AND 
+        ord_value REGEXP "^[<>0-9\\.]+$"
     GROUP BY pat_mrn_id
 ) AS distinct_first_time_measurements USING (pat_mrn_id, order_proc_id)
 WHERE date_retrieved = "{date}"
