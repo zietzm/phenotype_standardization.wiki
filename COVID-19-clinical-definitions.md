@@ -737,6 +737,7 @@ Showing an example for exposures to [ACEi](https://athena.ohdsi.org/search-terms
 | digoxin; systemic | C01AA05 | 21600234 | https://athena.ohdsi.org/search-terms/terms/21600234 |
 | cetirizine; oral | R06AE07 | 21603497 | https://athena.ohdsi.org/search-terms/terms/21603497 |
 | diphenhydramine; oral, rectal | R06AA02 | 21603448 | https://athena.ohdsi.org/search-terms/terms/21603448 |
+| INSULINS AND ANALOGUES | A10A | 21600713 | https://athena.ohdsi.org/search-terms/terms/21600713 |
 
 ```SQL
 SELECT DISTINCT pat_mrn_id, ancestor_concept_id AS drug_class_concept_id, 
