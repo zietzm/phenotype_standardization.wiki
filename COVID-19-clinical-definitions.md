@@ -41,7 +41,7 @@ this into the complete wiki, curly braces must be doubled.
 Queries contain a user-defined SQL variable for date, `@date`, which must be set for the COVID tables.
 
 ```SQL
-SET @date = CAST("{date}" AS DATE)
+SET @date = CAST("2020-06-02" AS DATE)
 ```
 
 In R, for example,
@@ -58,9 +58,9 @@ I make queries with, for example, the following:
 ```R
 sql_to_tibble <- function(sql_code, .con = con) {
     sql_code %>%
-        sql %>%
-        tbl(src = .con) %>%
-        as_tibble
+        dbplyr::sql %>%
+        dbplyr::tbl(src = .con) %>%
+        tibble::as_tibble
 }
 ```
 
