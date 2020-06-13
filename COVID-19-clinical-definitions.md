@@ -10,28 +10,28 @@ this into the complete wiki, curly braces must be doubled.
 [SARS-CoV-2 infection test result](#sars-cov-2-infection-test-result-)<br/>
 [COVID-19 diagnosis](#covid-19-diagnosis-)<br/>
 
-[Albuminuria ](#albuminuria-)<br/>
-[Asthma ](#asthma-)<br/>
-[Chronic kidney disease ](#chronic-kidney-disease-)<br/>
-[Chronic obstructive lung diseases ](#chronic-obstructive-lung-diseases-)<br/>
-[Coronary artery disease ](#coronary-artery-disease-)<br/>
-[Diabetes mellitus ](#diabetes-mellitus-)<br/>
-[Diabetic nephropathy ](#diabetic-nephropathy-)<br/>
-[Diabetic neuropathy ](#diabetic-neuropathy-)<br/>
-[Diabetic retinopathy ](#diabetic-retinopathy-)<br/>
-[Diabetic vasculopathy ](#diabetic-vasculopathy-)<br/>
-[Elevated plasma creatinine ](#elevated-plasma-creatinine-)<br/>
-[Heart failure ](#heart-failure-)<br/>
-[Hypertension ](#hypertension-)<br/>
-[Myocardial infarction ](#myocardial-infarction-)<br/>
-[Obesity ](#obesity-)<br/>
+[Albuminuria ](#albuminuria)<br/>
+[Asthma ](#asthma)<br/>
+[Chronic kidney disease ](#chronic-kidney-disease)<br/>
+[Chronic obstructive lung diseases ](#chronic-obstructive-lung-diseases)<br/>
+[Coronary artery disease ](#coronary-artery-disease)<br/>
+[Diabetes mellitus ](#diabetes-mellitus)<br/>
+[Diabetic nephropathy ](#diabetic-nephropathy)<br/>
+[Diabetic neuropathy ](#diabetic-neuropathy)<br/>
+[Diabetic retinopathy ](#diabetic-retinopathy)<br/>
+[Diabetic vasculopathy ](#diabetic-vasculopathy)<br/>
+[Elevated plasma creatinine ](#elevated-plasma-creatinine)<br/>
+[Heart failure ](#heart-failure)<br/>
+[Hypertension ](#hypertension)<br/>
+[Myocardial infarction ](#myocardial-infarction)<br/>
+[Obesity ](#obesity)<br/>
 [Proteinuria](#proteinuria)<br/>
-[Reduced eGFR ](#reduced-egfr-)<br/>
+[Reduced eGFR ](#reduced-egfr)<br/>
 
 
 [C-reactive protein](#c-reactive-protein)<br/>
 [HbA1c](#hba1c)<br/>
-[IL-6 ](#il-6-)<br/>
+[IL-6 ](#il-6)<br/>
 
 
 [Drug exposures](#drug-exposures-)<br/>
