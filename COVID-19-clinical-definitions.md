@@ -12,6 +12,7 @@ this into the complete wiki, curly braces must be doubled.
 
 [Albuminuria ](#albuminuria)<br/>
 [Asthma ](#asthma)<br/>
+[Cardiovascular disorders](#cardiovascular-disorders)<br/>
 [Chronic kidney disease ](#chronic-kidney-disease)<br/>
 [Chronic obstructive lung diseases ](#chronic-obstructive-lung-diseases)<br/>
 [Coronary artery disease ](#coronary-artery-disease)<br/>
@@ -27,6 +28,7 @@ this into the complete wiki, curly braces must be doubled.
 [Obesity ](#obesity)<br/>
 [Proteinuria](#proteinuria)<br/>
 [Reduced eGFR ](#reduced-egfr)<br/>
+[Respiratory disorders](#respiratory-disorders)<br/>
 
 
 [C-reactive protein](#c-reactive-protein)<br/>
@@ -163,6 +165,37 @@ FROM (
     INNER JOIN 1_covid_patient2person using (person_id)
     WHERE ancestor_concept_id = 317009
 ) AS asthma_patients
+
+```
+## Cardiovascular disorders
+
+Broad category encompassing a large number of disorders.
+Defined using diagnosis codes only.
+
+Using descendants of [SNOMED 49601007 (Disorder of cardiovascular system)](https://athena.ohdsi.org/search-terms/terms/134057) with standard to non-standard mapping to ICD-10 CM.
+
+```SQL
+SELECT DISTINCT pat_mrn_id
+FROM (
+    -- From COVID table (descendants of OMOP 134057 mapped to ICD-10 CM)
+    SELECT DISTINCT pat_mrn_id
+    FROM concept_ancestor
+    INNER JOIN concept_relationship ON descendant_concept_id = concept_id_1
+    INNER JOIN concept ON concept_id_2 = concept_id
+    INNER JOIN 1_covid_patients_noname ON concept_code = REPLACE(icd10_code, ",", "")
+    WHERE ancestor_concept_id = 134057 AND
+        relationship_id IN ("Included in map from", "Mapped from") AND
+        vocabulary_id = "ICD10CM" AND date_retrieved = @date
+
+    UNION ALL
+
+    -- From OMOP table (descendants of OMOP 134057)
+    SELECT DISTINCT pat_mrn_id
+    FROM concept_ancestor
+    INNER JOIN condition_occurrence ON descendant_concept_id = condition_concept_id
+    INNER JOIN 1_covid_patient2person using (person_id)
+    WHERE ancestor_concept_id = 134057
+) AS cv_disease_patients
 
 ```
 ## Chronic kidney disease 
@@ -681,6 +714,37 @@ FROM 1_covid_measurements_noname
 WHERE date_retrieved = @date AND ord_value REGEXP "^[0-9\\.]+$" AND
     (component_loinc_code IN (48642, 48643, 88294, 50210) OR component_id = 10237) AND
     ord_num_value < 60
+
+```
+## Respiratory disorders
+
+Broad category encompassing a large number of disorders.
+Defined using diagnosis codes only.
+
+Using descendants of [SNOMED 50043002 (Disorder of respiratory system)](https://athena.ohdsi.org/search-terms/terms/320136) with standard to non-standard mapping to ICD-10 CM.
+
+```SQL
+SELECT DISTINCT pat_mrn_id
+FROM (
+    -- From COVID table (descendants of OMOP 320136 mapped to ICD-10 CM)
+    SELECT DISTINCT pat_mrn_id
+    FROM concept_ancestor
+    INNER JOIN concept_relationship ON descendant_concept_id = concept_id_1
+    INNER JOIN concept ON concept_id_2 = concept_id
+    INNER JOIN 1_covid_patients_noname ON concept_code = REPLACE(icd10_code, ",", "")
+    WHERE ancestor_concept_id = 320136 AND
+        relationship_id IN ("Included in map from", "Mapped from") AND
+        vocabulary_id = "ICD10CM" AND date_retrieved = @date
+
+    UNION ALL
+
+    -- From OMOP table (descendants of OMOP 320136)
+    SELECT DISTINCT pat_mrn_id
+    FROM concept_ancestor
+    INNER JOIN condition_occurrence ON descendant_concept_id = condition_concept_id
+    INNER JOIN 1_covid_patient2person using (person_id)
+    WHERE ancestor_concept_id = 320136
+) AS respiratory_disease_patients
 
 ```
 
