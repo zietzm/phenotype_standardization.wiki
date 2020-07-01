@@ -761,11 +761,12 @@ This finds each person's first C-reactive protein measurement since March 01, 20
 Since the measurements use both mg/dL and mg/L, this returns all values converted to **mg/L**.
 
 ```SQL
-SELECT pat_mrn_id,
+SELECT
+    pat_mrn_id,
     CASE
         WHEN reference_unit = "mg/L" THEN CAST(REPLACE(REPLACE(ord_value, ">", ""), "<", "") AS DECIMAL(10, 5))
         WHEN reference_unit = "mg/dL" THEN 10 * CAST(REPLACE(REPLACE(ord_value, ">", ""), "<", "") AS DECIMAL(10, 5))
-    END AS ord_value
+    END AS measurement_value
 FROM 1_covid_measurements_noname
 INNER JOIN (
     -- Only one measurement from the earliest time for that person (ensuring correct component again,
@@ -799,7 +800,9 @@ This finds each person's first HbA1c since February 01, 2020 (first date availab
 This differs from the use of HbA1c in the definition for diabetes mellitus in that it looks exclusively at the first measurement in Epic (COVID) tables, rather than a single diabetic-range measurement in either OMOP or Epic (COVID) tables.
 
 ```SQL
-SELECT pat_mrn_id, CAST(REPLACE(REPLACE(REPLACE(ord_value, "<", ""), ">", ""), "%", "") AS DECIMAL(10, 5)) AS ord_value
+SELECT
+    pat_mrn_id,
+    CAST(REPLACE(REPLACE(REPLACE(ord_value, "<", ""), ">", ""), "%", "") AS DECIMAL(10, 5)) AS measurement_value
 FROM 1_covid_measurements_noname
 INNER JOIN (
     -- Only one measurement from the earliest time for that person (ensuring correct component again,
@@ -828,7 +831,9 @@ This finds each person's first IL-6 measurement since March 01, 2020 using [LOIN
 There are a couple different tests in our data that use this code. The overwhelming majority are two tests with the same reference values (<=5), so I restrict to these.
 
 ```SQL
-SELECT pat_mrn_id, CAST(REPLACE(REPLACE(ord_value, ">", ""), "<", "") AS DECIMAL(10, 5)) AS ord_value
+SELECT
+    pat_mrn_id,
+    CAST(REPLACE(REPLACE(ord_value, ">", ""), "<", "") AS DECIMAL(10, 5)) AS measurement_value
 FROM 1_covid_measurements_noname
 INNER JOIN (
     -- Only one measurement from the earliest time for that person (ensuring correct component again,
